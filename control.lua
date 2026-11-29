@@ -1,175 +1,210 @@
-local panel_name = "arcane_engineering_spells"
-local max_mana = 100
-local mana_per_half_second = 3
-local lightning_radius = 12
-local lightning_targets = 4
-local lightning_damage = 90
-local mend_health = 100
-
-local function lightning(character)
-  local surface = character.surface
-  local position = character.position
-  local force = character.force
-  local enemy = game.forces.enemy
-  if force == enemy or force.get_friend(enemy) or force.get_cease_fire(enemy) then
-    return false
-  end
-
-  local targets = {}
-  for _, entity in pairs(surface.find_entities_filtered{
-    position = position,
-    radius = lightning_radius,
-    force = enemy,
-  }) do
-    if entity.destructible and (entity.health or 0) > 0 then
-      local point = entity.position
-      local dx, dy = point.x - position.x, point.y - position.y
-      targets[#targets + 1] = {entity = entity, position = point, distance = dx * dx + dy * dy}
-    end
-  end
-  if #targets == 0 then
-    return false
-  end
-
-  table.sort(targets, function(a, b)
-    return a.distance < b.distance
-  end)
-
-  for i = 1, math.min(lightning_targets, #targets) do
-    local target = targets[i]
-    if target.entity.valid then
-      rendering.draw_line{
-        from = position,
-        to = target.position,
-        color = {r = 0.47, g = 0.75, b = 1},
-        width = 5,
-        surface = surface,
-        time_to_live = 14,
-      }
-      target.entity.damage(lightning_damage, force, "electric", character)
-    end
-  end
-  return true
-end
-
-local function mend(character)
-  if character.health >= character.max_health then
-    return false
-  end
-
-  character.health = math.min(character.max_health, character.health + mend_health)
-  rendering.draw_circle{
-    color = {r = 0.35, g = 1, b = 0.57},
-    radius = 1.2,
-    width = 3,
-    filled = false,
-    target = character,
-    surface = character.surface,
-    time_to_live = 40,
-  }
-  return true
-end
-
-local spells = {
-  lightning = {cost = 40, effect = lightning},
-  mend = {cost = 30, effect = mend},
-}
+local skills = require("skills")
+local spells = require("spells")
+local interface = require("interface")
 
 local function player_state(player)
   local state = storage.players[player.index]
   if not state then
-    state = {mana = max_mana}
+    state = {mana = 100}
     storage.players[player.index] = state
   end
+  if not state.learned then
+    state.learned = {}
+    state.points = 2
+    state.xp = 0
+    state.cooldowns = {}
+  end
+  state.stats = state.stats or skills.stats(state.learned)
   return state
 end
 
-local function refresh_panel(player, state)
-  local top = player.gui.top
-  local panel = top[panel_name]
-  if not panel then
-    panel = top.add{type = "frame", name = panel_name, direction = "horizontal"}
-    panel.add{type = "label", name = "mana"}.style.minimal_width = 115
-    panel.add{
-      type = "button", name = "lightning",
-      caption = {"arcane-engineering.lightning", spells.lightning.cost},
-      tooltip = {"arcane-engineering.lightning-tip", lightning_targets, lightning_radius, lightning_damage},
-    }
-    panel.add{
-      type = "button", name = "mend",
-      caption = {"arcane-engineering.mend", spells.mend.cost},
-      tooltip = {"arcane-engineering.mend-tip", mend_health},
-    }
+local function remove_character_bonuses(state)
+  local old = state.applied
+  if old and old.character.valid then
+    old.character.character_health_bonus = old.character.character_health_bonus - old.health
+    old.character.character_running_speed_modifier = old.character.character_running_speed_modifier - old.speed
   end
-  panel.visible = player.character ~= nil
-  panel.mana.caption = {"arcane-engineering.mana", state.mana, max_mana}
-  panel.lightning.enabled = state.mana >= spells.lightning.cost
-  panel.mend.enabled = state.mana >= spells.mend.cost
+  state.applied = nil
+end
+
+local function sync_character_bonuses(player, state)
+  local character = player.character
+  local old = state.applied
+  if old and old.character ~= character then
+    remove_character_bonuses(state)
+    old = nil
+  end
+  if not character then
+    return
+  end
+
+  local health_delta = state.stats.health - (old and old.health or 0)
+  local speed_delta = state.stats.speed - (old and old.speed or 0)
+  if health_delta ~= 0 then
+    character.character_health_bonus = character.character_health_bonus + health_delta
+  end
+  if speed_delta ~= 0 then
+    character.character_running_speed_modifier = character.character_running_speed_modifier + speed_delta
+  end
+  if health_delta ~= 0 or speed_delta ~= 0 then
+    state.applied = {character = character, health = state.stats.health, speed = state.stats.speed}
+  end
+end
+
+local function refresh(player, state)
+  interface.refresh_hud(player, state, game.tick)
+  interface.refresh_tree(player, state)
 end
 
 local function cast(player, name)
-  local character = player.character
-  if not character then
+  if not player.character then
     return
   end
 
   local state = player_state(player)
   local spell = spells[name]
-  if state.mana < spell.cost then
+  local cost = spells.cost(name, state.stats)
+  if (state.cooldowns[name] or 0) > game.tick then
+    player.print({"arcane-engineering.not-ready"})
+    return
+  end
+  if state.mana < cost then
     player.print({"arcane-engineering.not-enough-mana"})
     return
   end
-  if not spell.effect(character) then
+  if not spell.effect(player.character, state.stats, player) then
     player.print({"arcane-engineering." .. name .. "-unavailable"})
     return
   end
 
-  state.mana = state.mana - spell.cost
-  refresh_panel(player, state)
+  state.mana = state.mana - cost
+  if spell.cooldown then
+    state.cooldowns[name] = game.tick + spell.cooldown(state.stats)
+  end
+  interface.refresh_hud(player, state, game.tick)
 end
 
 local function initialize()
   storage.players = storage.players or {}
-  for _, player in pairs(game.connected_players) do
-    refresh_panel(player, player_state(player))
+  storage.research_awards = storage.research_awards or {}
+  for _, player in pairs(game.players) do
+    local state = player_state(player)
+    state.stats = skills.stats(state.learned)
+    state.mana = math.min(state.mana, state.stats.max_mana)
+    sync_character_bonuses(player, state)
+    interface.close_tree(player)
+    refresh(player, state)
   end
 end
 
 script.on_init(initialize)
 script.on_configuration_changed(initialize)
 
-script.on_event(defines.events.on_player_joined_game, function(event)
+script.on_event({defines.events.on_player_joined_game, defines.events.on_player_respawned,
+  defines.events.on_player_controller_changed}, function(event)
   local player = game.get_player(event.player_index)
-  refresh_panel(player, player_state(player))
+  local state = player_state(player)
+  sync_character_bonuses(player, state)
+  refresh(player, state)
 end)
 
 script.on_event(defines.events.on_player_removed, function(event)
-  storage.players[event.player_index] = nil
-end)
-
-script.on_nth_tick(30, function()
-  for _, player in pairs(game.connected_players) do
-    local state = player_state(player)
-    if player.character then
-      state.mana = math.min(max_mana, state.mana + mana_per_half_second)
-    end
-    refresh_panel(player, state)
+  local state = storage.players[event.player_index]
+  if state then
+    remove_character_bonuses(state)
+    storage.players[event.player_index] = nil
   end
 end)
 
-script.on_event("arcane-engineering-lightning", function(event)
-  cast(game.get_player(event.player_index), "lightning")
+script.on_nth_tick(60, function()
+  for _, player in pairs(game.connected_players) do
+    local state = player_state(player)
+    sync_character_bonuses(player, state)
+    if player.character then
+      state.mana = math.min(state.stats.max_mana, state.mana + state.stats.regen)
+    end
+    interface.refresh_hud(player, state, game.tick)
+  end
 end)
 
-script.on_event("arcane-engineering-mend", function(event)
-  cast(game.get_player(event.player_index), "mend")
+local xp_by_type = {unit = 12, turret = 30, ["unit-spawner"] = 50}
+script.on_event(defines.events.on_entity_died, function(event)
+  local cause = event.cause
+  local amount = xp_by_type[event.entity.type]
+  if amount and event.entity.force == game.forces.enemy and cause and cause.valid and cause.type == "character" then
+    local player = cause.player
+    if player and player.force ~= game.forces.enemy then
+      local state = player_state(player)
+      skills.add_xp(state, amount)
+      refresh(player, state)
+    end
+  end
+end, {{filter = "type", type = "unit"}, {filter = "type", type = "turret"}, {filter = "type", type = "unit-spawner"}})
+
+script.on_event(defines.events.on_research_finished, function(event)
+  local research = event.research
+  local force = research.force
+  local awarded = storage.research_awards[force.index]
+  if not awarded then
+    awarded = {}
+    storage.research_awards[force.index] = awarded
+  end
+  if awarded[research.name] then
+    return
+  end
+
+  awarded[research.name] = true
+  for _, player in pairs(force.players) do
+    local state = player_state(player)
+    skills.add_xp(state, 25)
+    refresh(player, state)
+  end
+end)
+
+for _, name in ipairs(spells.order) do
+  script.on_event("arcane-engineering-" .. name, function(event)
+    cast(game.get_player(event.player_index), name)
+  end)
+end
+
+script.on_event("arcane-engineering-tree", function(event)
+  local player = game.get_player(event.player_index)
+  interface.toggle_tree(player, player_state(player))
+end)
+
+script.on_event(defines.events.on_gui_closed, function(event)
+  if event.element and event.element.valid and event.element.name == interface.tree_name then
+    interface.close_tree(game.get_player(event.player_index))
+  end
 end)
 
 script.on_event(defines.events.on_gui_click, function(event)
   local element = event.element
-  if event.button == defines.mouse_button_type.left and element.valid
-    and element.parent and element.parent.name == panel_name and spells[element.name]
-  then
-    cast(game.get_player(event.player_index), element.name)
+  if event.button ~= defines.mouse_button_type.left or not element.valid then
+    return
+  end
+  local player = game.get_player(event.player_index)
+  local parent = element.parent
+  if parent == player.gui.top[interface.hud_name] then
+    if element.name == "tree" then
+      interface.toggle_tree(player, player_state(player))
+    elseif spells[element.name] then
+      cast(player, element.name)
+    end
+    return
+  end
+
+  local frame = player.gui.screen[interface.tree_name]
+  if not frame then
+    return
+  end
+  if parent == frame and element.name == "close" then
+    interface.close_tree(player)
+  elseif parent == frame.grid then
+    local state = player_state(player)
+    if skills.learn(state, element.tags.arcane_skill) then
+      sync_character_bonuses(player, state)
+      refresh(player, state)
+    end
   end
 end)
