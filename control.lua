@@ -1,6 +1,7 @@
 local skills = require("skills")
 local spells = require("spells")
 local interface = require("interface")
+local bonuses = require("bonuses")
 
 local function player_state(player)
   local state = storage.players[player.index]
@@ -14,41 +15,15 @@ local function player_state(player)
     state.xp = 0
     state.cooldowns = {}
   end
-  state.stats = state.stats or skills.stats(state.learned)
+  if not state.discoveries then
+    state.discoveries = {}
+    state.mined = 0
+    state.points = state.points + 2
+  end
+  if not state.stats or not state.stats.team then
+    state.stats = skills.stats(state.learned)
+  end
   return state
-end
-
-local function remove_character_bonuses(state)
-  local old = state.applied
-  if old and old.character.valid then
-    old.character.character_health_bonus = old.character.character_health_bonus - old.health
-    old.character.character_running_speed_modifier = old.character.character_running_speed_modifier - old.speed
-  end
-  state.applied = nil
-end
-
-local function sync_character_bonuses(player, state)
-  local character = player.character
-  local old = state.applied
-  if old and old.character ~= character then
-    remove_character_bonuses(state)
-    old = nil
-  end
-  if not character then
-    return
-  end
-
-  local health_delta = state.stats.health - (old and old.health or 0)
-  local speed_delta = state.stats.speed - (old and old.speed or 0)
-  if health_delta ~= 0 then
-    character.character_health_bonus = character.character_health_bonus + health_delta
-  end
-  if speed_delta ~= 0 then
-    character.character_running_speed_modifier = character.character_running_speed_modifier + speed_delta
-  end
-  if health_delta ~= 0 or speed_delta ~= 0 then
-    state.applied = {character = character, health = state.stats.health, speed = state.stats.speed}
-  end
 end
 
 local function refresh(player, state)
@@ -87,13 +62,17 @@ end
 local function initialize()
   storage.players = storage.players or {}
   storage.research_awards = storage.research_awards or {}
+  storage.team_bonuses = storage.team_bonuses or {}
   for _, player in pairs(game.players) do
     local state = player_state(player)
     state.stats = skills.stats(state.learned)
     state.mana = math.min(state.mana, state.stats.max_mana)
-    sync_character_bonuses(player, state)
+    bonuses.sync_character(player, state)
     interface.close_tree(player)
     refresh(player, state)
+  end
+  for _, force in pairs(game.forces) do
+    bonuses.sync_team(force)
   end
 end
 
@@ -104,22 +83,56 @@ script.on_event({defines.events.on_player_joined_game, defines.events.on_player_
   defines.events.on_player_controller_changed}, function(event)
   local player = game.get_player(event.player_index)
   local state = player_state(player)
-  sync_character_bonuses(player, state)
+  bonuses.sync_character(player, state)
   refresh(player, state)
 end)
 
 script.on_event(defines.events.on_player_removed, function(event)
   local state = storage.players[event.player_index]
   if state then
-    remove_character_bonuses(state)
+    bonuses.remove_character(state)
     storage.players[event.player_index] = nil
+    for _, force in pairs(game.forces) do
+      bonuses.sync_team(force)
+    end
   end
+end)
+
+script.on_event(defines.events.on_player_changed_force, function(event)
+  local player = game.get_player(event.player_index)
+  bonuses.sync_team(event.force)
+  bonuses.sync_team(player.force)
+end)
+
+script.on_event(defines.events.on_technology_effects_reset, function(event)
+  storage.team_bonuses[event.force.index] = nil
+  bonuses.sync_team(event.force)
+end)
+
+script.on_event(defines.events.on_forces_merging, function(event)
+  bonuses.clear_team(event.source)
+  bonuses.clear_team(event.destination)
+end)
+
+script.on_event(defines.events.on_forces_merged, function(event)
+  local destination = event.destination
+  local previous_awards = storage.research_awards[event.source_index]
+  if previous_awards then
+    local awards = storage.research_awards[destination.index] or {}
+    for name in pairs(previous_awards) do
+      awards[name] = true
+    end
+    storage.research_awards[destination.index] = awards
+  end
+  storage.research_awards[event.source_index] = nil
+  storage.team_bonuses[event.source_index] = nil
+  bonuses.sync_team(destination)
 end)
 
 script.on_nth_tick(60, function()
   for _, player in pairs(game.connected_players) do
     local state = player_state(player)
-    sync_character_bonuses(player, state)
+    bonuses.sync_character(player, state)
     if player.character then
       state.mana = math.min(state.stats.max_mana, state.mana + state.stats.regen)
     end
@@ -141,6 +154,12 @@ script.on_event(defines.events.on_entity_died, function(event)
   end
 end, {{filter = "type", type = "unit"}, {filter = "type", type = "turret"}, {filter = "type", type = "unit-spawner"}})
 
+local function grant_xp(player, amount)
+  local state = player_state(player)
+  skills.add_xp(state, amount)
+  refresh(player, state)
+end
+
 script.on_event(defines.events.on_research_finished, function(event)
   local research = event.research
   local force = research.force
@@ -155,9 +174,61 @@ script.on_event(defines.events.on_research_finished, function(event)
 
   awarded[research.name] = true
   for _, player in pairs(force.players) do
-    local state = player_state(player)
-    skills.add_xp(state, 25)
-    refresh(player, state)
+    grant_xp(player, 40 + (player_state(player).stats.research_xp or 0))
+  end
+end)
+
+local function award_discovery(player, kind, name, amount)
+  local discoveries = player_state(player).discoveries
+  discoveries[kind] = discoveries[kind] or {}
+  if not discoveries[kind][name] then
+    discoveries[kind][name] = true
+    grant_xp(player, amount)
+  end
+end
+
+script.on_event(defines.events.on_player_crafted_item, function(event)
+  local player = game.get_player(event.player_index)
+  award_discovery(player, "recipes", event.recipe.name, 4)
+end)
+
+script.on_event(defines.events.on_built_entity, function(event)
+  local entity = event.entity
+  local player = game.get_player(event.player_index)
+  if entity.valid and entity.type ~= "entity-ghost" and entity.type ~= "tile-ghost" and entity.force == player.force then
+    award_discovery(player, "buildings", entity.name, 8)
+  end
+end)
+
+local resource_products
+local function is_resource_product(name)
+  if not resource_products then
+    resource_products = {}
+    for _, resource in pairs(prototypes.get_entity_filtered{{filter = "type", type = "resource"}}) do
+      for _, product in ipairs(resource.mineable_properties.products or {}) do
+        if product.type == "item" then
+          resource_products[product.name] = true
+        end
+      end
+    end
+  end
+  return resource_products[name]
+end
+
+script.on_event(defines.events.on_player_mined_item, function(event)
+  local stack = event.item_stack
+  if not is_resource_product(stack.name) then
+    return
+  end
+
+  local player = game.get_player(event.player_index)
+  local state = player_state(player)
+  award_discovery(player, "resources", stack.name, 12)
+  state.mined = state.mined + stack.count
+  local batches = math.floor(state.mined / 20)
+  if batches > 0 then
+    state.mined = state.mined % 20
+    grant_xp(player, 5 * batches)
   end
 end)
 
@@ -200,10 +271,16 @@ script.on_event(defines.events.on_gui_click, function(event)
   end
   if parent == frame and element.name == "close" then
     interface.close_tree(player)
-  elseif parent == frame.grid then
+  elseif parent == frame.skill_pages then
+    interface.select_page(frame, element.name)
+  elseif element.tags.arcane_skill then
     local state = player_state(player)
     if skills.learn(state, element.tags.arcane_skill) then
-      sync_character_bonuses(player, state)
+      bonuses.sync_character(player, state)
+      local node = skills.nodes[element.tags.arcane_skill]
+      if node.team then
+        bonuses.sync_team(player.force)
+      end
       refresh(player, state)
     end
   end

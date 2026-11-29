@@ -66,8 +66,11 @@ function interface.refresh_tree(player, state)
   local stats = state.stats
   tree.stats.caption = localize("stats", stats.max_mana, stats.regen, stats.health,
     math.floor(stats.speed * 100 + 0.5), stats.reach)
+  tree.industry_stats.caption = localize("industry-stats",
+    math.floor((stats.mining or 0) * 100 + 0.5), math.floor((stats.crafting or 0) * 100 + 0.5),
+    stats.build or 0, stats.inventory or 0)
   for id, node in pairs(skills.nodes) do
-    local button = tree.grid[id]
+    local button = tree[node.page][id]
     local learned = state.learned[id]
     local symbol = learned and "[color=0.47,0.93,0.63]●[/color] "
       or (node.cost == 2 and "[color=1,0.76,0.35]◆[/color] " or "")
@@ -95,6 +98,34 @@ function interface.close_tree(player)
   end
 end
 
+function interface.select_page(frame, page)
+  local show_industry = page == "industry"
+  frame.grid.visible = not show_industry
+  frame.industry.visible = show_industry
+  frame.stats.visible = not show_industry
+  frame.industry_stats.visible = show_industry
+  frame.skill_pages.grid.enabled = show_industry
+  frame.skill_pages.industry.enabled = not show_industry
+  frame.help.caption = localize(show_industry and "industry-help" or "tree-help")
+end
+
+local function add_industry(frame)
+  local grid = frame.add{type = "table", name = "industry", column_count = 8}
+  grid.style.horizontal_spacing = 4
+  grid.style.vertical_spacing = 8
+  for _, branch in ipairs(skills.civil) do
+    local label = grid.add{type = "label", caption = localize("branch-" .. branch.id)}
+    label.style.minimal_width = 114
+    for tier, node in ipairs(branch.nodes) do
+      if tier > 1 then
+        grid.add{type = "label", caption = "→"}
+      end
+      local button = grid.add{type = "button", name = node.id, tags = {arcane_skill = node.id}}
+      button.style.width = 146
+    end
+  end
+end
+
 function interface.toggle_tree(player, state)
   local screen = player.gui.screen
   if screen[interface.tree_name] then
@@ -106,7 +137,11 @@ function interface.toggle_tree(player, state)
     type = "frame", name = interface.tree_name, caption = localize("tree-title"), direction = "vertical",
   }
   frame.add{type = "label", name = "progress"}
+  local tabs = frame.add{type = "flow", name = "skill_pages", direction = "horizontal"}
+  tabs.add{type = "button", name = "grid", caption = localize("page-magic")}
+  tabs.add{type = "button", name = "industry", caption = localize("page-industry")}
   frame.add{type = "label", name = "stats"}
+  frame.add{type = "label", name = "industry_stats"}
   local grid = frame.add{type = "table", name = "grid", column_count = grid_size}
   grid.style.horizontal_spacing = 0
   grid.style.vertical_spacing = 0
@@ -131,7 +166,9 @@ function interface.toggle_tree(player, state)
       element.style.height = height
     end
   end
-  frame.add{type = "label", caption = localize("tree-help")}
+  add_industry(frame)
+  frame.add{type = "label", name = "help"}
+  interface.select_page(frame, "grid")
   frame.add{type = "button", name = "close", caption = localize("close")}
   interface.refresh_tree(player, state)
   frame.force_auto_center()
