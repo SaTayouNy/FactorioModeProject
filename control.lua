@@ -75,6 +75,7 @@ local function initialize()
   for _, player in pairs(game.players) do
     local state = player_state(player)
     state.stats = skills.stats(state.learned, state.level)
+    skills.add_xp(state, 0)
     state.mana = math.min(state.mana, state.stats.max_mana)
     bonuses.sync_character(player, state)
     interface.close_tree(player)

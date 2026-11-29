@@ -60,38 +60,47 @@ local paths = {
   mana = {
     {key = "max_mana", amount = 12, team = false},
     {key = "regen", amount = 1, team = false},
+    {key = "haste", amount = 0.08, team = false},
   },
   health = {
     {key = "health", amount = 20, team = false},
     {key = "heal", amount = 12, team = false},
+    {key = "regen", amount = 1, team = false},
   },
   speed = {
     {key = "speed", amount = 0.04, team = false},
     {key = "dash_reach", amount = 1, team = false},
+    {key = "haste", amount = 0.08, team = false},
   },
   range = {
     {key = "reach", amount = 1, team = false},
     {key = "damage_factor", amount = 0.04, team = false},
+    {key = "max_mana", amount = 12, team = false},
   },
   science = {
     {key = "lab_speed", amount = 0.04, team = true},
     {key = "lab_productivity", amount = 0.02, team = true},
+    {key = "research_xp", amount = 5, team = false},
   },
   mining = {
     {key = "mining", amount = 0.12, team = false},
     {key = "drill_productivity", amount = 0.03, team = true},
+    {key = "resource_reach", amount = 1, team = false},
   },
   building = {
     {key = "build", amount = 1, team = false},
     {key = "interaction", amount = 1, team = false},
+    {key = "robot_battery", amount = 0.05, team = true},
   },
   production = {
     {key = "crafting", amount = 0.12, team = false},
     {key = "component_productivity", amount = 0.02, team = true},
+    {key = "inventory", amount = 4, team = false},
   },
   logistics = {
     {key = "inventory", amount = 4, team = false},
     {key = "robot_speed", amount = 0.05, team = true},
+    {key = "robot_battery", amount = 0.05, team = true},
   },
 }
 for _, family in ipairs({skills.tree, skills.civil}) do
@@ -100,14 +109,28 @@ for _, family in ipairs({skills.tree, skills.civil}) do
     for _, item in ipairs(branch.nodes) do
       rows[#rows+1] = {type(item) == "table" and item.id or item}
     end
+    local previous = rows[#rows]
     for rank = 1, 7 do
       local row = {}
       for index, effect in ipairs(paths[branch.id]) do
         local id = branch.id .. "-path-" .. rank .. "-" .. index
         row[index] = id
-        nodes[id] = {cost=1, previous=rows[#rows], choices=row, effect=effect, rank=rank}
+        nodes[id] = {cost=1, previous=previous, choices=row, effect=effect, rank=rank}
       end
       rows[#rows+1] = row
+      previous = row
+      if rank == 3 or rank == 7 then
+        local checkpoint = {}
+        local multiplier = rank == 3 and 3 or 5
+        for index, base in ipairs(paths[branch.id]) do
+          local id = branch.id .. "-mastery-" .. rank .. "-" .. index
+          checkpoint[index] = id
+          local effect = {key=base.key, amount=base.amount * multiplier, team=base.team}
+          nodes[id] = {cost=2, previous=row, choices=checkpoint, effect=effect,
+            rank=rank, multiplier=multiplier}
+        end
+        rows[#rows+1] = checkpoint
+      end
     end
     skills.branches[#skills.branches+1] = {id=branch.id, rows=rows}
   end
@@ -160,6 +183,9 @@ function skills.stats(learned, level)
       totals[effect.key] = (totals[effect.key] or 0) + effect.amount
     end
   end
+  local haste = 1 + (stats.haste or 0)
+  stats.dash_cooldown = math.ceil(stats.dash_cooldown / haste)
+  stats.frost_cooldown = math.ceil(240 / haste)
   return stats
 end
 
@@ -191,7 +217,7 @@ function skills.learn(state, id)
 end
 
 function skills.threshold(level)
-  return 100 + 20 * (level - 1)
+  return math.floor(100 * 1.10 ^ (level - 1) + 0.5)
 end
 
 function skills.add_xp(state, amount)

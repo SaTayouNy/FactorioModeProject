@@ -63,6 +63,10 @@ function interface.show_branch(frame, state)
       local node = skills.nodes[id]
       local title = node.effect and localize("path-" .. node.effect.key, node.rank) or localize(id)
       local tip = node.effect and localize("bonus-" .. node.effect.key) or localize(id .. "-tip")
+      if node.multiplier then
+        title = {"", "◆ ", title}
+        tip = localize("mastery-tip", tip, node.multiplier)
+      end
       local prefix = state.learned[id] and "✓ " or ""
       local button = line.add{type="button", caption={"", prefix, title}, tags={arcane_skill=id},
         tooltip=localize("cost", tip, node.cost)}

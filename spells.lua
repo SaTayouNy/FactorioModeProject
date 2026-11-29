@@ -74,7 +74,7 @@ spells.dash = {
   cooldown = function(stats) return stats.dash_cooldown end,
   tooltip = function(stats)
     return {"arcane-engineering.dash-tip", dash_distance + stats.reach + stats.dash_reach,
-      stats.dash_cooldown / 60}
+      math.ceil(stats.dash_cooldown / 6) / 10}
   end,
   effect = function(character, stats, player)
     if player.driving then
@@ -101,10 +101,10 @@ spells.dash = {
 
 spells.frost = {
   cost = 45,
-  cooldown = function() return 240 end,
+  cooldown = function(stats) return stats.frost_cooldown end,
   tooltip = function(stats)
     return {"arcane-engineering.frost-tip", frost_targets, frost_radius + stats.reach,
-      frost_damage * stats.damage_factor}
+      frost_damage * stats.damage_factor, math.ceil(stats.frost_cooldown / 6) / 10}
   end,
   effect = function(character, stats)
     local surface = character.surface
