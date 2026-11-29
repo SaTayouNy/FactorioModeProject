@@ -20,8 +20,16 @@ local function player_state(player)
     state.mined = 0
     state.points = state.points + 2
   end
+  if not state.level then
+    local earned = state.points - 4
+    for id in pairs(state.learned) do
+      earned = earned + skills.nodes[id].cost
+    end
+    state.level = 1 + math.max(0, earned)
+    state.stats = nil
+  end
   if not state.stats or not state.stats.team then
-    state.stats = skills.stats(state.learned)
+    state.stats = skills.stats(state.learned, state.level)
   end
   return state
 end
@@ -52,6 +60,7 @@ local function cast(player, name)
     return
   end
 
+  player.play_sound{path = "arcane-cast-" .. name}
   state.mana = state.mana - cost
   if spell.cooldown then
     state.cooldowns[name] = game.tick + spell.cooldown(state.stats)
@@ -65,7 +74,7 @@ local function initialize()
   storage.team_bonuses = storage.team_bonuses or {}
   for _, player in pairs(game.players) do
     local state = player_state(player)
-    state.stats = skills.stats(state.learned)
+    state.stats = skills.stats(state.learned, state.level)
     state.mana = math.min(state.mana, state.stats.max_mana)
     bonuses.sync_character(player, state)
     interface.close_tree(player)
@@ -271,17 +280,24 @@ script.on_event(defines.events.on_gui_click, function(event)
   end
   if parent == frame and element.name == "close" then
     interface.close_tree(player)
-  elseif parent == frame.skill_pages then
-    interface.select_page(frame, element.name)
+
   elseif element.tags.arcane_skill then
     local state = player_state(player)
     if skills.learn(state, element.tags.arcane_skill) then
       bonuses.sync_character(player, state)
       local node = skills.nodes[element.tags.arcane_skill]
-      if node.team then
+      if node.team or (node.effect and node.effect.team) then
         bonuses.sync_team(player.force)
       end
       refresh(player, state)
     end
+  end
+end)
+
+script.on_event(defines.events.on_gui_selection_state_changed, function(event)
+  local player = game.get_player(event.player_index)
+  local frame = player.gui.screen[interface.tree_name]
+  if frame and event.element == frame.branch_selector then
+    interface.show_branch(frame, player_state(player))
   end
 end)

@@ -55,6 +55,63 @@ for _, branch in ipairs(skills.civil) do
     nodes[node.id] = node
   end
 end
+skills.branches = {}
+local paths = {
+  mana = {
+    {key = "max_mana", amount = 12, team = false},
+    {key = "regen", amount = 1, team = false},
+  },
+  health = {
+    {key = "health", amount = 20, team = false},
+    {key = "heal", amount = 12, team = false},
+  },
+  speed = {
+    {key = "speed", amount = 0.04, team = false},
+    {key = "dash_reach", amount = 1, team = false},
+  },
+  range = {
+    {key = "reach", amount = 1, team = false},
+    {key = "damage_factor", amount = 0.04, team = false},
+  },
+  science = {
+    {key = "lab_speed", amount = 0.04, team = true},
+    {key = "lab_productivity", amount = 0.02, team = true},
+  },
+  mining = {
+    {key = "mining", amount = 0.12, team = false},
+    {key = "drill_productivity", amount = 0.03, team = true},
+  },
+  building = {
+    {key = "build", amount = 1, team = false},
+    {key = "interaction", amount = 1, team = false},
+  },
+  production = {
+    {key = "crafting", amount = 0.12, team = false},
+    {key = "component_productivity", amount = 0.02, team = true},
+  },
+  logistics = {
+    {key = "inventory", amount = 4, team = false},
+    {key = "robot_speed", amount = 0.05, team = true},
+  },
+}
+for _, family in ipairs({skills.tree, skills.civil}) do
+  for _, branch in ipairs(family) do
+    local rows = {}
+    for _, item in ipairs(branch.nodes) do
+      rows[#rows+1] = {type(item) == "table" and item.id or item}
+    end
+    for rank = 1, 7 do
+      local row = {}
+      for index, effect in ipairs(paths[branch.id]) do
+        local id = branch.id .. "-path-" .. rank .. "-" .. index
+        row[index] = id
+        nodes[id] = {cost=1, previous=rows[#rows], choices=row, effect=effect, rank=rank}
+      end
+      rows[#rows+1] = row
+    end
+    skills.branches[#skills.branches+1] = {id=branch.id, rows=rows}
+  end
+end
 skills.nodes = nodes
 
 local function add_effects(totals, effects)
@@ -63,7 +120,7 @@ local function add_effects(totals, effects)
   end
 end
 
-function skills.stats(learned)
+function skills.stats(learned, level)
   local max_mana, health, speed, reach = 100, 0, 0, 0
   for tier = 1, 2 do
     if learned["mana-" .. tier] then max_mana = max_mana + 25 end
@@ -75,7 +132,7 @@ function skills.stats(learned)
   if learned.resonance then reach = reach + 4 end
 
   local stats = {
-    max_mana = max_mana,
+    max_mana = max_mana + 5 * ((level or 1) - 1),
     regen = learned.overload and 3 or 6,
     health = health,
     speed = speed,
@@ -96,11 +153,28 @@ function skills.stats(learned)
       end
     end
   end
+  for id in pairs(learned) do
+    local effect = nodes[id] and nodes[id].effect
+    if effect then
+      local totals = effect.team and stats.team or stats
+      totals[effect.key] = (totals[effect.key] or 0) + effect.amount
+    end
+  end
   return stats
 end
 
 function skills.can_learn(state, id)
   local node = nodes[id]
+  if node and node.choices then
+    for _, other in ipairs(node.choices) do
+      if state.learned[other] then return false end
+    end
+    local unlocked = false
+    for _, prior in ipairs(node.previous) do
+      unlocked = unlocked or state.learned[prior]
+    end
+    if not unlocked then return false end
+  end
   return node and not state.learned[id] and state.points >= node.cost
     and (not node.requires or state.learned[node.requires])
 end
@@ -111,16 +185,23 @@ function skills.learn(state, id)
   end
   state.points = state.points - nodes[id].cost
   state.learned[id] = true
-  state.stats = skills.stats(state.learned)
+  state.stats = skills.stats(state.learned, state.level)
   state.mana = math.min(state.mana, state.stats.max_mana)
   return true
 end
 
+function skills.threshold(level)
+  return 100 + 20 * (level - 1)
+end
+
 function skills.add_xp(state, amount)
-  local total = state.xp + amount
-  local points = math.floor(total / 100)
-  state.xp = total % 100
-  state.points = state.points + points
+  state.xp = state.xp + amount
+  while state.xp >= skills.threshold(state.level) do
+    state.xp = state.xp - skills.threshold(state.level)
+    state.level = state.level + 1
+    state.points = state.points + 1
+    state.stats = skills.stats(state.learned, state.level)
+  end
 end
 
 return skills

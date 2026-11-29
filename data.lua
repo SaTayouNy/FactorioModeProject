@@ -22,3 +22,8 @@ data:extend({
     target_movement_modifier = 0.45,
   },
 })
+
+data:extend({{type="sound", name="arcane-cast-lightning", filename="__base__/sound/fight/laser-1.ogg", volume=0.65}})
+data:extend({{type="sound", name="arcane-cast-mend", filename="__base__/sound/item/energy-shield-inventory-pickup.ogg", volume=0.65}})
+data:extend({{type="sound", name="arcane-cast-dash", filename="__base__/sound/fight/robot-die-whoosh-1.ogg", volume=0.65}})
+data:extend({{type="sound", name="arcane-cast-frost", filename="__base__/sound/electric-network-close.ogg", volume=0.65}})
