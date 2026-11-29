@@ -8,17 +8,7 @@ local frost_targets = 12
 local frost_damage = 45
 local dash_distance = 8
 
-local lightning_color = {r = 0.47, g = 0.75, b = 1}
-local frost_color = {r = 0.60, g = 0.92, b = 1}
-local heal_color = {r = 0.35, g = 1, b = 0.57}
-local dash_color = {r = 0.83, g = 0.53, b = 1}
-
-local function ring(surface, position, radius, color, duration)
-  rendering.draw_circle{
-    color = color, radius = radius, width = 3, filled = false,
-    target = position, surface = surface, time_to_live = duration,
-  }
-end
+local fx = require("effects")
 
 local function enemies(character, radius)
   local origin = character.position
@@ -56,10 +46,7 @@ spells.lightning = {
     for i = 1, math.min(lightning_targets, #targets) do
       local target = targets[i]
       if target.entity.valid then
-        rendering.draw_line{
-          from = character.position, to = target.position, color = lightning_color,
-          width = 5, surface = character.surface, time_to_live = 14,
-        }
+        fx.play("lightning", character.surface, character.position, target.position)
         target.entity.damage(lightning_damage * stats.damage_factor, character.force, "electric", character)
       end
     end
@@ -77,7 +64,7 @@ spells.mend = {
       return false
     end
     character.health = math.min(character.max_health, character.health + stats.heal)
-    ring(character.surface, character.position, 1.2, heal_color, 40)
+    fx.play("mend", character.surface, character.position, nil, 1.5)
     return true
   end,
 }
@@ -104,10 +91,7 @@ spells.dash = {
       if surface.can_place_entity{name = character.name, position = destination, force = character.force}
         and character.teleport(destination)
       then
-        rendering.draw_line{
-          from = origin, to = character.position, color = dash_color,
-          width = 5, surface = surface, time_to_live = 20,
-        }
+        fx.play("dash", surface, origin, character.position)
         return true
       end
     end
@@ -130,7 +114,7 @@ spells.frost = {
       return false
     end
 
-    ring(surface, character.position, radius, frost_color, 24)
+    fx.play("frost", surface, character.position, nil, radius)
     for i = 1, math.min(frost_targets, #targets) do
       local target = targets[i].entity
       if target.valid then

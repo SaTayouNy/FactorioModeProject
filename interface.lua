@@ -52,7 +52,7 @@ function interface.refresh_hud(player, state, tick)
     else
       button.caption = localize(name, cost)
     end
-    button.tooltip = spells[name].tooltip(state.stats)
+    button.tooltip = {"", spells[name].tooltip(state.stats), "\n", {"arcane-engineering.binding-" .. name}}
   end
 end
 
