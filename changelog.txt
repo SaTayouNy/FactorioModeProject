@@ -1,4 +1,11 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.10.0
+Date: 2026-11-30
+
+  Features:
+    - Added hoverboard cells, a boost control, and hover trail effects.
+    - Reworked hoverboard handling, durability, fuel use, and recipe progression.
+---------------------------------------------------------------------------------------------------
 Version: 0.9.1
 Date: 2026-11-30
 

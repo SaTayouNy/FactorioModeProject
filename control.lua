@@ -7,6 +7,7 @@ local interface = require("interface")
 local bonuses = require("bonuses")
 local nearby = require("nearby-materials")
 require("supply")
+local hoverboard = require("hoverboard")
 
 local function player_state(player)
   local state = storage.players[player.index]
