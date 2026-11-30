@@ -1,3 +1,6 @@
+local relocation = require("relocation")
+local pack = require("pack")
+local minimap = require("minimap")
 local skills = require("skills")
 local spells = require("spells")
 local interface = require("interface")
@@ -87,17 +90,34 @@ local function initialize()
 end
 
 script.on_init(initialize)
-script.on_configuration_changed(initialize)
+script.on_configuration_changed(function()
+  initialize()
+  for _, p in pairs(game.players) do
+    minimap.upgrade(p)
+    if p.gui.screen.arcane_pack and not p.gui.screen.arcane_pack.pack_corner_space then
+      pack.toggle(p)
+      pack.toggle(p)
+    else
+      pack.refresh(p)
+    end
+  end
+end)
 
 script.on_event({defines.events.on_player_joined_game, defines.events.on_player_respawned,
   defines.events.on_player_controller_changed}, function(event)
+  if event.name == defines.events.on_player_joined_game then pack.refresh_peers() end
   local player = game.get_player(event.player_index)
   local state = player_state(player)
   bonuses.sync_character(player, state)
   refresh(player, state)
 end)
 
+script.on_event(defines.events.on_player_left_game, pack.refresh_peers)
+
 script.on_event(defines.events.on_player_removed, function(event)
+  relocation.remove_player(event.player_index)
+  minimap.remove_player(event.player_index)
+  if storage.pack_settings then storage.pack_settings[event.player_index] = nil end
   local state = storage.players[event.player_index]
   if state then
     bonuses.remove_character(state)
@@ -109,6 +129,7 @@ script.on_event(defines.events.on_player_removed, function(event)
 end)
 
 script.on_event(defines.events.on_player_changed_force, function(event)
+  pack.refresh_peers()
   local player = game.get_player(event.player_index)
   bonuses.sync_team(event.force)
   bonuses.sync_team(player.force)
@@ -125,6 +146,7 @@ script.on_event(defines.events.on_forces_merging, function(event)
 end)
 
 script.on_event(defines.events.on_forces_merged, function(event)
+  pack.refresh_peers()
   local destination = event.destination
   local previous_awards = storage.research_awards[event.source_index]
   if previous_awards then
@@ -265,6 +287,34 @@ script.on_event(defines.events.on_gui_click, function(event)
     return
   end
   local player = game.get_player(event.player_index)
+  local minimap_action = element.tags.arcane_minimap_action
+  if minimap_action then
+    minimap.click(player,minimap_action)
+    return
+  end
+  pack.focus_grip(player, element)
+  if element.tags.pack_action or element.tags.pack_slot then
+    pack.click(player,element)
+    return
+  end
+  if element.tags.pack_reset then
+    local state=player_state(player)
+    if element.tags.pack_reset=="ask" then
+      element.caption={"pack.confirm"}
+      element.tags={pack_reset="confirm"}
+    else
+      for id in pairs(state.learned) do state.points=state.points+skills.nodes[id].cost end
+      state.learned={}
+      state.stats=skills.stats(state.learned,state.level)
+      state.mana=math.min(state.mana,state.stats.max_mana)
+      bonuses.sync_character(player,state)
+      bonuses.sync_team(player.force)
+      refresh(player,state)
+      element.caption={"pack.reset"}
+      element.tags={pack_reset="ask"}
+    end
+    return
+  end
   local parent = element.parent
   if parent == player.gui.top[interface.hud_name] then
     if element.name == "tree" then
@@ -302,3 +352,12 @@ script.on_event(defines.events.on_gui_selection_state_changed, function(event)
     interface.show_branch(frame, player_state(player))
   end
 end)
+
+script.on_event("arcane-pack-window",function(e) pack.toggle(game.get_player(e.player_index)) end)
+script.on_event("arcane-pack-quick",function(e) pack.quick(game.get_player(e.player_index)) end)
+
+
+
+
+
+

@@ -97,6 +97,7 @@ function interface.toggle_tree(player,state)
   frame.add{type="label",caption=localize("fork-help")}
   local list = frame.add{type="scroll-pane",name="skill_list",direction="vertical"}
   list.style.maximal_height = 355
+  frame.add{type="button",caption={"pack.reset"},tags={pack_reset="ask"}}
   frame.add{type="button",name="close",caption=localize("close")}
   interface.refresh_tree(player,state)
   frame.force_auto_center()
