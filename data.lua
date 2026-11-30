@@ -29,11 +29,12 @@ hoverboard_recipe.ingredients = {
   {type = "item", name = "engine-unit", amount = 4},
   {type = "item", name = "iron-plate", amount = 10},
   {type = "item", name = "steel-plate", amount = 5},
-  {type = "item", name = "battery", amount = 8},
-  {type = "item", name = "electronic-circuit", amount = 5},
 }
 hoverboard_recipe.results = {{type = "item", name = "arcane-hoverboard", amount = 1}}
 data:extend({hoverboard, hoverboard_item, hoverboard_recipe})
+table.insert(data.raw.technology.automobilism.effects, {
+  type = "unlock-recipe", recipe = "arcane-hoverboard",
+})
 
 data:extend({
   {type = "custom-input", name = "arcane-nearby-crafting", key_sequence = "ALT + C"},
