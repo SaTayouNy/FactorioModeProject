@@ -1,0 +1,6 @@
+---------------------------------------------------------------------------------------------------
+Version: 0.9.0
+Date: 2026-11-30
+
+  Features:
+    - Added a craftable hoverboard. It accelerates quickly and is faster than a car, but has no weapons or trunk and has less health.

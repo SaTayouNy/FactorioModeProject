@@ -1,5 +1,40 @@
 require("supply-data")
 
+local hoverboard = table.deepcopy(data.raw.car.car)
+hoverboard.name = "arcane-hoverboard"
+hoverboard.minable.result = "arcane-hoverboard"
+hoverboard.max_health = 180
+hoverboard.weight = 4000
+hoverboard.consumption = "600kW"
+hoverboard.effectivity = 0.8
+hoverboard.friction = 0.006
+hoverboard.rotation_speed = 0.012
+hoverboard.inventory_size = 0
+hoverboard.guns = {}
+hoverboard.working_sound = nil
+hoverboard.color = {r = 0.1, g = 0.75, b = 1, a = 1}
+
+local hoverboard_item = table.deepcopy(data.raw["item-with-entity-data"].car)
+hoverboard_item.name = "arcane-hoverboard"
+hoverboard_item.place_result = "arcane-hoverboard"
+hoverboard_item.icons = {
+  {icon = "__base__/graphics/icons/car.png", tint = {0.15, 0.8, 1}},
+}
+hoverboard_item.icon = nil
+hoverboard_item.order = "b[personal-transport]-b[arcane-hoverboard]"
+
+local hoverboard_recipe = table.deepcopy(data.raw.recipe.car)
+hoverboard_recipe.name = "arcane-hoverboard"
+hoverboard_recipe.ingredients = {
+  {type = "item", name = "engine-unit", amount = 4},
+  {type = "item", name = "iron-plate", amount = 10},
+  {type = "item", name = "steel-plate", amount = 5},
+  {type = "item", name = "battery", amount = 8},
+  {type = "item", name = "electronic-circuit", amount = 5},
+}
+hoverboard_recipe.results = {{type = "item", name = "arcane-hoverboard", amount = 1}}
+data:extend({hoverboard, hoverboard_item, hoverboard_recipe})
+
 data:extend({
   {type = "custom-input", name = "arcane-nearby-crafting", key_sequence = "ALT + C"},
   {type = "custom-input", name = "arcane-nearby-build", key_sequence = "ALT + B"},
