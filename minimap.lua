@@ -2,6 +2,8 @@ local minimap = {}
 local panel_name = "arcane_minimap"
 local toggle_name = "arcane-minimap-toggle"
 local chart_size = 240
+local frame_padding = 4
+local panel_width = chart_size + frame_padding * 2
 local right_margin = 8
 local controls_height = 40
 local default_level = 4
@@ -11,17 +13,28 @@ local function update_view(player, panel)
   local map = panel.chart
   if map.force ~= player.force.name then map.force = player.force.name end
   if map.surface_index ~= player.surface_index then map.surface_index = player.surface_index end
-  local position = player.position
-  if map.position.x ~= position.x or map.position.y ~= position.y then map.position = position end
+  -- Entity tracking is interpolated by the engine, including while riding vehicles.
+  -- Updating position periodically makes the map visibly jump between ticks.
+  local target
+  if player.controller_type ~= defines.controllers.remote then
+    target = player.vehicle or player.character
+  end
+  if target and target.valid then
+    if map.entity ~= target then map.entity = target end
+  else
+    if map.entity then map.entity = nil end
+    local position = player.position
+    if map.position.x ~= position.x or map.position.y ~= position.y then map.position = position end
+  end
   local scale = player.display_scale
   local display = player.display_resolution
   -- Allow room for the native menu's two button rows and the research panel.
   local menu_bottom = player.game_view_settings.show_research_info and 164 or 96
-  local available_height = math.floor(display.height/scale) - menu_bottom - controls_height
+  local available_height = math.floor(display.height/scale) - menu_bottom - controls_height - frame_padding * 2
   panel.visible = available_height >= 96
   local height = math.max(96, math.min(chart_size, available_height))
   if map.style.minimal_height ~= height then map.style.height = height end
-  local x = math.max(0, display.width - math.ceil((chart_size + right_margin) * scale))
+  local x = math.max(0, display.width - math.ceil((panel_width + right_margin) * scale))
   local y = math.ceil(menu_bottom * scale)
   if panel.location.x ~= x or panel.location.y ~= y then panel.location = {x,y} end
 end
@@ -46,8 +59,9 @@ function minimap.toggle(player)
     return
   end
 
-  panel = player.gui.screen.add{type="frame",name=panel_name,style="invisible_frame",direction="vertical"}
-  panel.style.width = chart_size
+  panel = player.gui.screen.add{type="frame",name=panel_name,direction="vertical",tags={arcane_minimap_version=2}}
+  panel.style.padding = frame_padding
+  panel.style.width = panel_width
   local chart = panel.add{type="minimap",name="chart",position=player.position,
     surface_index=player.surface_index,chart_player_index=player.index,force=player.force.name}
   chart.style.size = {chart_size,chart_size}
@@ -89,7 +103,7 @@ end
 
 function minimap.upgrade(player)
   local panel = player.gui.screen[panel_name]
-  if panel and not panel.controls then
+  if panel and (not panel.controls or panel.tags.arcane_minimap_version ~= 2) then
     minimap.toggle(player)
     minimap.toggle(player)
   end
@@ -114,10 +128,17 @@ script.on_nth_tick(8,function()
   end
 end)
 
-script.on_event(defines.events.on_player_changed_surface,function(event)
+script.on_event({defines.events.on_player_changed_surface, defines.events.on_player_driving_changed_state,
+  defines.events.on_player_controller_changed},function(event)
   local player = game.get_player(event.player_index)
   local panel = player.gui.screen[panel_name]
   if panel then update_view(player,panel) end
+end)
+
+script.on_event(defines.events.on_player_changed_position,function(event)
+  local player = game.get_player(event.player_index)
+  local panel = player.gui.screen[panel_name]
+  if panel and not panel.chart.entity then update_view(player,panel) end
 end)
 
 return minimap

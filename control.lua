@@ -5,6 +5,8 @@ local skills = require("skills")
 local spells = require("spells")
 local interface = require("interface")
 local bonuses = require("bonuses")
+local nearby = require("nearby-materials")
+require("supply")
 
 local function player_state(player)
   local state = storage.players[player.index]
@@ -66,7 +68,9 @@ local function cast(player, name)
   player.play_sound{path = "arcane-cast-" .. name}
   state.mana = state.mana - cost
   if spell.cooldown then
-    state.cooldowns[name] = game.tick + spell.cooldown(state.stats)
+    state.cooldown_durations = state.cooldown_durations or {}
+    state.cooldown_durations[name] = spell.cooldown(state.stats)
+    state.cooldowns[name] = game.tick + state.cooldown_durations[name]
   end
   interface.refresh_hud(player, state, game.tick)
 end
@@ -172,6 +176,14 @@ script.on_nth_tick(60, function()
   end
 end)
 
+-- The icon fill follows simulation time equally on every multiplayer peer.
+script.on_nth_tick(6, function()
+  for _,player in pairs(game.connected_players) do
+    local state=storage.players[player.index]
+    if state then interface.update_cooldowns(player,state,game.tick) end
+  end
+end)
+
 local xp_by_type = {unit = 12, turret = 30, ["unit-spawner"] = 50}
 script.on_event(defines.events.on_entity_died, function(event)
   local cause = event.cause
@@ -224,12 +236,14 @@ script.on_event(defines.events.on_player_crafted_item, function(event)
   award_discovery(player, "recipes", event.recipe.name, 4)
 end)
 
-script.on_event(defines.events.on_built_entity, function(event)
-  local entity = event.entity
-  local player = game.get_player(event.player_index)
+function nearby.on_built(player, entity)
   if entity.valid and entity.type ~= "entity-ghost" and entity.type ~= "tile-ghost" and entity.force == player.force then
     award_discovery(player, "buildings", entity.name, 8)
   end
+end
+
+script.on_event(defines.events.on_built_entity, function(event)
+  nearby.on_built(game.get_player(event.player_index), event.entity)
 end)
 
 local resource_products
@@ -276,8 +290,12 @@ script.on_event("arcane-engineering-tree", function(event)
 end)
 
 script.on_event(defines.events.on_gui_closed, function(event)
-  if event.element and event.element.valid and event.element.name == interface.tree_name then
-    interface.close_tree(game.get_player(event.player_index))
+  if not event.element or not event.element.valid then return end
+  local player = game.get_player(event.player_index)
+  if event.element.name == interface.tree_name then
+    interface.close_tree(player)
+  elseif event.element.name == nearby.window then
+    nearby.close(player)
   end
 end)
 
@@ -287,6 +305,10 @@ script.on_event(defines.events.on_gui_click, function(event)
     return
   end
   local player = game.get_player(event.player_index)
+  if element.tags.arcane_nearby then
+    nearby.click(player, element)
+    return
+  end
   local minimap_action = element.tags.arcane_minimap_action
   if minimap_action then
     minimap.click(player,minimap_action)

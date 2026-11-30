@@ -137,6 +137,54 @@ for _, family in ipairs({skills.tree, skills.civil}) do
 end
 skills.nodes = nodes
 
+skills.spell_branches = {
+  {id="lightning", nodes={
+    {id="lightning-chain", stats={lightning_targets=3}},
+    {id="lightning-focus", stats={lightning_power=0.5}},
+    {id="lightning-conduit", stats={lightning_cost=-0.25}},
+  }},
+  {id="mend", nodes={
+    {id="mend-potency", stats={heal=75}},
+    {id="mend-sharing", stats={mend_radius=8}},
+    {id="mend-renewal", stats={mend_cooldown=-120}},
+  }},
+  {id="dash", nodes={
+    {id="dash-stride", stats={dash_reach=4}},
+    {id="dash-economy", stats={dash_cost=-0.4}},
+    {id="dash-blink", stats={dash_haste=1}},
+  }},
+  {id="frost", nodes={
+    {id="frost-expanse", stats={frost_radius=4}},
+    {id="frost-storm", stats={frost_targets=12}},
+    {id="frost-shatter", stats={frost_power=1}},
+  }},
+  {id="repair", nodes={
+    {id="repair-workshop", stats={repair_targets=8}},
+    {id="repair-restoration", stats={repair_amount=175}},
+    {id="repair-network", stats={repair_radius=5}},
+  }},
+  {id="survey", nodes={
+    {id="survey-horizon", stats={survey_radius=64}},
+    {id="survey-insight", stats={survey_cost=-0.5}},
+    {id="survey-pulse", stats={survey_cooldown=-900}},
+  }},
+  {id="gather", nodes={
+    {id="gather-magnet", stats={gather_radius=5}},
+    {id="gather-vortex", stats={gather_targets=32}},
+    {id="gather-rhythm", stats={gather_cooldown=-180}},
+  }},
+}
+for _,branch in ipairs(skills.spell_branches) do
+  local rows={}
+  for tier,node in ipairs(branch.nodes) do
+    node.cost=tier==3 and 2 or 1
+    node.requires=tier>1 and branch.nodes[tier-1].id or nil
+    nodes[node.id]=node
+    rows[#rows+1]={node.id}
+  end
+  skills.branches[#skills.branches+1]={id="spell-"..branch.id,rows=rows}
+end
+
 local function add_effects(totals, effects)
   for key, amount in pairs(effects or {}) do
     totals[key] = (totals[key] or 0) + amount
@@ -166,8 +214,20 @@ function skills.stats(learned, level)
     dash_surcharge = learned.momentum and 10 or 0,
     dash_cooldown = learned.momentum and 60 or 120,
     damage_factor = learned.resonance and 0.8 or 1,
+    lightning_targets=0, lightning_power=1, lightning_cooldown=90, lightning_cost=1,
+    mend_radius=0, mend_cooldown=300,
+    dash_cost=1, dash_haste=0,
+    frost_targets=0, frost_radius=0, frost_power=1,
+    repair_radius=8, repair_targets=6, repair_amount=125, repair_cooldown=600,
+    survey_radius=64, survey_cooldown=1800, survey_cost=1,
+    gather_radius=7, gather_targets=16, gather_cooldown=360,
   }
   stats.team = {}
+  for _,branch in ipairs(skills.spell_branches) do
+    for _,node in ipairs(branch.nodes) do
+      if learned[node.id] then add_effects(stats,node.stats) end
+    end
+  end
   for _, branch in ipairs(skills.civil) do
     for _, node in ipairs(branch.nodes) do
       if learned[node.id] then
@@ -184,8 +244,11 @@ function skills.stats(learned, level)
     end
   end
   local haste = 1 + (stats.haste or 0)
-  stats.dash_cooldown = math.ceil(stats.dash_cooldown / haste)
+  stats.dash_cooldown = math.ceil(stats.dash_cooldown / (haste + stats.dash_haste))
   stats.frost_cooldown = math.ceil(240 / haste)
+  for _,name in ipairs({"lightning","mend","repair","survey","gather"}) do
+    stats[name.."_cooldown"]=math.ceil(stats[name.."_cooldown"]/haste)
+  end
   return stats
 end
 

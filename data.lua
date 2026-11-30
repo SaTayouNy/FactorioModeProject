@@ -1,8 +1,18 @@
+require("supply-data")
+
+data:extend({
+  {type = "custom-input", name = "arcane-nearby-crafting", key_sequence = "ALT + C"},
+  {type = "custom-input", name = "arcane-nearby-build", key_sequence = "ALT + B"},
+})
+
 local keys = {
   lightning = "ALT + 1",
   mend = "ALT + 2",
   dash = "ALT + 3",
   frost = "ALT + 4",
+  repair = "ALT + 5",
+  survey = "ALT + 6",
+  gather = "ALT + 7",
   tree = "ALT + K",
 }
 
@@ -10,6 +20,17 @@ for action, key in pairs(keys) do
   data:extend({
     {type = "custom-input", name = "arcane-engineering-" .. action, key_sequence = key},
   })
+end
+
+for _,name in ipairs({"lightning","mend","dash","frost","repair","survey","gather"}) do
+  for step=0,20 do
+    data:extend({{type="sprite",name="arcane-spell-"..name.."-"..step,
+      filename="__arcane-engineering__/spell-"..name..".png",width=64,height=64,x=step*64}})
+  end
+end
+for _,name in ipairs({"repair","survey","gather"}) do
+  data:extend({{type="sound",name="arcane-cast-"..name,
+    filename="__base__/sound/item/energy-shield-inventory-pickup.ogg",volume=0.5}})
 end
 
 data:extend({

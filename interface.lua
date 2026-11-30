@@ -8,18 +8,37 @@ local function localize(key, ...)
   return {"arcane-engineering." .. key, ...}
 end
 
+function interface.update_cooldowns(player, state, tick)
+  local panel = player.gui.top[interface.hud_name]
+  if not panel or not panel.tags.spell_icons then return end
+  for _, name in ipairs(spells.order) do
+    local button = panel[name]
+    local remaining = math.max(0, (state.cooldowns[name] or 0) - tick)
+    local duration = (state.cooldown_durations and state.cooldown_durations[name])
+      or spells[name].cooldown(state.stats)
+    local fill = remaining > 0 and math.max(0, math.min(19, math.floor(20 * (1 - remaining / duration)))) or 20
+    local sprite = "arcane-spell-" .. name .. "-" .. fill
+    local seconds = remaining > 0 and math.ceil(remaining / 60) or nil
+    local enabled = player.character ~= nil and state.mana >= spells.cost(name, state.stats) and remaining == 0
+    if button.sprite ~= sprite then button.sprite = sprite end
+    if button.number ~= seconds then button.number = seconds end
+    if button.enabled ~= enabled then button.enabled = enabled end
+  end
+end
+
 function interface.refresh_hud(player, state, tick)
   local top = player.gui.top
   local panel = top[interface.hud_name]
-  if panel and not panel.tree then
+  if panel and not panel.tags.spell_icons then
     panel.destroy()
     panel = nil
   end
   if not panel then
-    panel = top.add{type = "frame", name = interface.hud_name, direction = "horizontal"}
+    panel = top.add{type = "frame", name = interface.hud_name, direction = "horizontal", tags={spell_icons=true}}
     panel.add{type = "label", name = "mana"}.style.minimal_width = 115
     for _, name in ipairs(spells.order) do
-      panel.add{type = "button", name = name}
+      local button=panel.add{type = "sprite-button", name = name, style="slot_button"}
+      button.style.size=48
     end
     panel.add{type = "button", name = "tree", caption = localize("tree")}
   end
@@ -29,15 +48,11 @@ function interface.refresh_hud(player, state, tick)
   for _, name in ipairs(spells.order) do
     local button = panel[name]
     local cost = spells.cost(name, state.stats)
-    local remaining = (state.cooldowns[name] or 0) - tick
-    button.enabled = player.character ~= nil and state.mana >= cost and remaining <= 0
-    if remaining > 0 then
-      button.caption = localize("cooling", localize(name, cost), math.ceil(remaining / 60))
-    else
-      button.caption = localize(name, cost)
-    end
-    button.tooltip = {"", spells[name].tooltip(state.stats), "\n", {"arcane-engineering.binding-" .. name}}
+    button.tooltip = {"",localize(name,cost),"\n", spells[name].tooltip(state.stats), "\n",
+      localize("cooldown-time",math.ceil(spells[name].cooldown(state.stats)/6)/10), "\n",
+      {"arcane-engineering.binding-" .. name}}
   end
+  interface.update_cooldowns(player, state, tick)
 end
 
 function interface.close_tree(player)
