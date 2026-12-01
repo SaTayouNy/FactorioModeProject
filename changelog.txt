@@ -1,4 +1,16 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.11.0
+Date: 2026-12-01
+
+  Features:
+    - Added directional hoverboard artwork, underglow, and a blue trail in both directions.
+    - Rebalanced the single-seat hoverboard and exposed the rider to a share of hostile damage.
+    - Added a dedicated cell category while retaining legacy chemical fuel compatibility.
+
+  Bugfixes:
+    - Fixed the runtime smoke parameters and restored recipe unlocks for researched Automobilism.
+    - Prevented boost from reducing speed above its cap or firing without a burning fuel supply.
+---------------------------------------------------------------------------------------------------
 Version: 0.10.0
 Date: 2026-11-30
 
