@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.11.0
+Date: 2026-12-01
+  Features:
+    - Added original 64-direction hoverboard graphics, a separate shadow, and cyan hover effects.
+    - Dedicated 4 MJ cells power the board. The 150 kJ boost has a 3-second cooldown and separate forward and reverse limits.
+    - The single-seat board accelerates and turns faster than a car. Riders take a portion of hostile damage.
+  Bugfixes:
+    - Fixed smoke creation while riding. Existing boards retain their identity and return incompatible unburned fuel beside the board.
+---------------------------------------------------------------------------------------------------
 Version: 0.10.0
 Date: 2026-11-30
 
