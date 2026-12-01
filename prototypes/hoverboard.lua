@@ -1,65 +1,118 @@
+local name = "arcane-hoverboard"
+local cell_name = "arcane-hoverboard-cell"
+local assets = "__arcane-engineering__/graphics/hoverboard/"
+local fuel_category = "arcane-hoverboard-fuel"
+
+local function board_animation(filename, shift)
+  return {
+    filename = assets .. filename,
+    width = 96,
+    height = 96,
+    frame_count = 1,
+    direction_count = 64,
+    line_length = 8,
+    scale = 0.5,
+    shift = shift,
+    apply_projection = false,
+  }
+end
+
+local shadow = board_animation("shadow.png", {0.2, 0.13})
+shadow.draw_as_shadow = true
+local glow = board_animation("glow.png", {0, -0.17})
+glow.blend_mode = "additive"
+glow.draw_as_glow = true
+
 local vehicle = table.deepcopy(data.raw.car.car)
-vehicle.name = "arcane-hoverboard"
-vehicle.minable.result = vehicle.name
+vehicle.name = name
+vehicle.icon = assets .. "board-icon.png"
+vehicle.minable.result = name
 vehicle.max_health = 120
-vehicle.weight = 4000
-vehicle.consumption = "900kW"
-vehicle.effectivity = 0.7
-vehicle.friction = 0.006
-vehicle.rotation_speed = 0.025
+vehicle.weight = 350
+vehicle.consumption = "180kW"
+vehicle.effectivity = 0.72
+vehicle.friction = 0.002
+vehicle.rotation_speed = 0.027
+vehicle.rotation_snap_angle = 0.007
+vehicle.braking_power = "210kW"
+vehicle.collision_box = {{-0.35, -0.6}, {0.35, 0.6}}
+vehicle.selection_box = {{-0.5, -0.8}, {0.5, 0.65}}
+-- Factorio also applies allow_passengers to the driver. The runtime keeps the second seat empty.
+vehicle.allow_remote_driving = false
 vehicle.inventory_size = 0
+vehicle.trash_inventory_size = 0
 vehicle.guns = {}
+vehicle.is_military_target = false
 vehicle.working_sound = nil
-vehicle.color = {r = 0.1, g = 0.75, b = 1, a = 1}
-vehicle.light = {intensity = 0.45, size = 5, color = {r = 0.1, g = 0.75, b = 1}}
+vehicle.open_sound = nil
+vehicle.close_sound = nil
+vehicle.stop_trigger = nil
+vehicle.sound_no_fuel = nil
+vehicle.track_particle_triggers = nil
+vehicle.turret_animation = nil
+vehicle.water_reflection = nil
+vehicle.corpse = nil
+vehicle.resistances = nil
+vehicle.animation = {layers={board_animation("board.png", {0, -0.17}), shadow}}
+vehicle.light_animation = glow
+vehicle.darkness_to_render_light_animation = 0
+vehicle.light = {intensity=0.45, size=4.5, color={r=0.12,g=0.65,b=1}}
+vehicle.energy_source = {
+  type = "burner",
+  fuel_categories = {fuel_category},
+  fuel_inventory_size = 1,
+  effectivity = 1,
+}
 
 local item = table.deepcopy(data.raw["item-with-entity-data"].car)
-item.name = vehicle.name
-item.place_result = vehicle.name
-item.icons = {{icon = "__base__/graphics/icons/car.png", tint = {0.15, 0.8, 1}}}
-item.icon = nil
+item.name = name
+item.place_result = name
+item.icon = vehicle.icon
+item.icons = nil
 item.order = "b[personal-transport]-b[arcane-hoverboard]"
-item.subgroup = "transport"
 
 local cell = {
-  type = "item",
-  name = "arcane-hoverboard-cell",
-  icons = {{icon = "__base__/graphics/icons/battery.png", tint = {0.2, 0.85, 1}}},
-  subgroup = "intermediate-product",
-  order = "b[battery]-z[hoverboard-cell]",
-  stack_size = 50,
-  fuel_category = "chemical",
-  fuel_value = "4MJ",
-  fuel_acceleration_multiplier = 1,
-  fuel_top_speed_multiplier = 1,
-  fuel_emissions_multiplier = 0.1,
+  type="item", name=cell_name, icon=assets .. "cell-icon.png", icon_size=64,
+  subgroup="intermediate-product", order="b[battery]-z[hoverboard-cell]",
+  stack_size=50, fuel_category=fuel_category, fuel_value="4MJ",
 }
 
-local vehicle_recipe = table.deepcopy(data.raw.recipe.car)
-vehicle_recipe.name = vehicle.name
-vehicle_recipe.ingredients = {
-  {type = "item", name = "engine-unit", amount = 4},
-  {type = "item", name = "iron-plate", amount = 10},
-  {type = "item", name = "steel-plate", amount = 5},
+local vehicle_recipe = {
+  type="recipe", name=name, enabled=false, energy_required=2,
+  ingredients={
+    {type="item",name="engine-unit",amount=4},
+    {type="item",name="iron-plate",amount=10},
+    {type="item",name="steel-plate",amount=5},
+  },
+  results={{type="item",name=name,amount=1}},
 }
-vehicle_recipe.results = {{type = "item", name = vehicle.name, amount = 1}}
 
 local cell_recipe = {
-  type = "recipe",
-  name = "arcane-hoverboard-cell",
-  enabled = false,
-  energy_required = 2,
-  ingredients = {
-    {type = "item", name = "iron-plate", amount = 2},
-    {type = "item", name = "copper-cable", amount = 4},
-    {type = "item", name = "coal", amount = 1},
+  type="recipe", name=cell_name, enabled=false, energy_required=2,
+  ingredients={
+    {type="item",name="iron-plate",amount=2},
+    {type="item",name="copper-cable",amount=4},
+    {type="item",name="coal",amount=1},
   },
-  results = {{type = "item", name = "arcane-hoverboard-cell", amount = 1}},
+  results={{type="item",name=cell_name,amount=1}},
 }
 
-data:extend({vehicle, item, cell, vehicle_recipe, cell_recipe})
+local trail = table.deepcopy(data.raw["trivial-smoke"]["smoke-fast"])
+trail.name = "arcane-hoverboard-trail"
+trail.duration = 22
+trail.fade_away_duration = 19
+trail.affected_by_wind = false
+trail.show_when_smoke_off = true
+trail.render_layer = "lower-object"
+trail.color = {r=0.17,g=0.72,b=1,a=0.62}
+trail.start_scale = 0.19
+trail.end_scale = 0.45
+
 data:extend({
-  {type = "custom-input", name = "arcane-hoverboard-boost", key_sequence = "ALT + H"},
+  {type="fuel-category", name=fuel_category},
+  vehicle, item, cell, vehicle_recipe, cell_recipe, trail,
+  {type="custom-input", name="arcane-hoverboard-boost", key_sequence="ALT + H"},
 })
-table.insert(data.raw.technology.automobilism.effects, {type = "unlock-recipe", recipe = vehicle.name})
-table.insert(data.raw.technology.automobilism.effects, {type = "unlock-recipe", recipe = cell_recipe.name})
+local effects = data.raw.technology.automobilism.effects
+table.insert(effects, {type="unlock-recipe", recipe=name})
+table.insert(effects, {type="unlock-recipe", recipe=cell_name})

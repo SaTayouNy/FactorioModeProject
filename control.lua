@@ -117,11 +117,18 @@ script.on_event({defines.events.on_player_joined_game, defines.events.on_player_
   refresh(player, state)
 end)
 
+script.on_event(defines.events.on_player_driving_changed_state, function(event)
+  local player = game.get_player(event.player_index)
+  hoverboard.driving_changed(player)
+  minimap.refresh(player)
+end)
+
 script.on_event(defines.events.on_player_left_game, pack.refresh_peers)
 
 script.on_event(defines.events.on_player_removed, function(event)
   relocation.remove_player(event.player_index)
   minimap.remove_player(event.player_index)
+  hoverboard.remove_player(event.player_index)
   if storage.pack_settings then storage.pack_settings[event.player_index] = nil end
   local state = storage.players[event.player_index]
   if state then
@@ -378,9 +385,3 @@ end)
 
 script.on_event("arcane-pack-window",function(e) pack.toggle(game.get_player(e.player_index)) end)
 script.on_event("arcane-pack-quick",function(e) pack.quick(game.get_player(e.player_index)) end)
-
-
-
-
-
-

@@ -128,11 +128,13 @@ script.on_nth_tick(8,function()
   end
 end)
 
-script.on_event({defines.events.on_player_changed_surface, defines.events.on_player_driving_changed_state,
-  defines.events.on_player_controller_changed},function(event)
-  local player = game.get_player(event.player_index)
+function minimap.refresh(player)
   local panel = player.gui.screen[panel_name]
   if panel then update_view(player,panel) end
+end
+
+script.on_event({defines.events.on_player_changed_surface, defines.events.on_player_controller_changed},function(event)
+  minimap.refresh(game.get_player(event.player_index))
 end)
 
 script.on_event(defines.events.on_player_changed_position,function(event)
@@ -142,5 +144,3 @@ script.on_event(defines.events.on_player_changed_position,function(event)
 end)
 
 return minimap
-
-
