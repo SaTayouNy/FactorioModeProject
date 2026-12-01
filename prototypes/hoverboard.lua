@@ -26,6 +26,7 @@ vehicle.friction = 0.0025
 vehicle.rotation_speed = 0.025
 vehicle.inventory_size = 0
 vehicle.guns = {}
+vehicle.turret_animation = nil
 vehicle.resistances = nil
 vehicle.working_sound = nil
 vehicle.stop_trigger = nil
