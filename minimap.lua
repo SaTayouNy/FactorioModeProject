@@ -117,10 +117,6 @@ script.on_event(toggle_name,function(event)
   minimap.toggle(game.get_player(event.player_index))
 end)
 
-script.on_event(defines.events.on_lua_shortcut,function(event)
-  if event.prototype_name == toggle_name then minimap.toggle(game.get_player(event.player_index)) end
-end)
-
 script.on_nth_tick(8,function()
   for _, player in pairs(game.connected_players) do
     local panel = player.gui.screen[panel_name]

@@ -27,6 +27,7 @@ function hoverboard.boost(player)
   vehicle.speed = vehicle.speed > 0 and math.min(vehicle.speed * boost_factor, boost_speed_cap)
     or math.max(vehicle.speed * boost_factor, -boost_speed_cap)
   storage.hoverboard_boosts[player.index] = game.tick + boost_cooldown
+  if hoverboard.on_boost then hoverboard.on_boost(player) end
   player.create_local_flying_text{text = {"arcane-engineering.hoverboard-boost"}, position = vehicle.position}
 end
 

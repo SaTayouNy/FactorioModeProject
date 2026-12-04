@@ -1,4 +1,50 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.15.1
+Date: 2026-12-02
+  Bugfixes:
+    - Drone flights generate and chart nearby terrain for their force.
+  Changes:
+    - Added direct flight control and left-click ramming.
+---------------------------------------------------------------------------------------------------
+Version: 0.15.0
+Date: 2026-12-02
+  Features:
+    - Added a pilot tablet and a controllable ram drone with a following camera, telemetry, safe friendly collisions and a disposable hostile impact.
+---------------------------------------------------------------------------------------------------
+Version: 0.14.3
+Date: 2026-12-02
+  Graphics:
+    - Full-page sky charts behind atlas controls. The window now follows page height and scrolls on smaller displays.
+---------------------------------------------------------------------------------------------------
+Version: 0.14.2
+Date: 2026-12-02
+  Bugfixes:
+    - Fixed a crash loading saves with retired team productivity skills after the engine had already cleared the force modifier.
+---------------------------------------------------------------------------------------------------
+Version: 0.14.1
+Date: 2026-12-02
+  Graphics:
+    - Added illustrated sky charts for ten constellations, bridges, journal and overview. Redesigned the skill window with responsive sizing and illuminated route connections.
+---------------------------------------------------------------------------------------------------
+Version: 0.14.0
+Date: 2026-12-02
+  Features:
+    - Consolidated progression into ten constellations. Each junction now opens two optional two-stage practices combining industrial and magical bonuses.
+  Changes:
+    - Removed sixteen legacy skill branches from progression and refunded their full purchase costs. Existing atlas skills and journal milestones are retained.
+---------------------------------------------------------------------------------------------------
+Version: 0.13.0
+Date: 2026-12-02
+  Features:
+    - Added ten constellations with 190 nodes, including twenty mutually exclusive capstones with trade-offs. Ten additional bridges connect pairs of junctions.
+    - Added the Field Journal with ten activities and thirty one-time skill point rewards. Tracks personal accomplishments and team research.
+    - Added diagnostic range and echo specializations, mana recovery from mining, crafting, healing and combat, and full recharge on technological breakthroughs.
+---------------------------------------------------------------------------------------------------
+Version: 0.12.0
+Date: 2026-12-02
+  Features:
+    - Workshop Tuning Fork scans nearby machinery for power, fuel, supply and output faults. Includes a private animated pulse, diagnostic glyphs and two synthesized sound cues.
+---------------------------------------------------------------------------------------------------
 Version: 0.11.0
 Date: 2026-12-01
 

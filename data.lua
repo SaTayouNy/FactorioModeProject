@@ -13,6 +13,7 @@ local keys = {
   frost = "ALT + 4",
   repair = "ALT + 5",
   survey = "ALT + 6",
+  resonance = "ALT + 8",
   gather = "ALT + 7",
   tree = "ALT + K",
 }
@@ -23,7 +24,7 @@ for action, key in pairs(keys) do
   })
 end
 
-for _,name in ipairs({"lightning","mend","dash","frost","repair","survey","gather"}) do
+for _,name in ipairs({"lightning","mend","dash","frost","repair","survey","gather","resonance"}) do
   for step=0,20 do
     data:extend({{type="sprite",name="arcane-spell-"..name.."-"..step,
       filename="__arcane-engineering__/spell-"..name..".png",width=64,height=64,x=step*64}})
@@ -107,3 +108,14 @@ data:extend({
     small_icon="__base__/graphics/icons/radar.png",small_icon_size=64}
 })
 
+for _, cue in ipairs({"cast", "echo"}) do
+  data:extend({{type="sound", name="arcane-" .. cue .. "-resonance",
+    filename="__arcane-engineering__/sound/resonance-" .. cue .. ".wav", volume=0.55}})
+end
+for _, constellation in ipairs({"quarry","forge","spire","gantry","caravan","storm","glacier","lifeline","horizon","acoustics"}) do
+  data:extend({{type="sprite",name="ae-atlas-"..constellation,
+    filename="__arcane-engineering__/graphics/atlas/"..constellation..".png",size=64}})
+end
+data:extend({{type="sound",name="ae-atlas-oath",filename="__arcane-engineering__/sound/atlas-oath.wav",volume=0.6}})
+require("prototypes.chart")
+require("prototypes.drone")

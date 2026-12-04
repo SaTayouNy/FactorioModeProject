@@ -8,6 +8,8 @@ local bonuses = require("bonuses")
 local nearby = require("nearby-materials")
 require("supply")
 local hoverboard = require("hoverboard")
+local journal = require("journal")
+local drone = require("drone")
 
 local function player_state(player)
   local state = storage.players[player.index]
@@ -40,6 +42,27 @@ local function player_state(player)
   return state
 end
 
+local function progress(player,id,count)
+  local state=player_state(player)
+  journal.record(player,state,id,count or 1)
+  local tree=player.gui.screen[interface.tree_name]
+  if tree and tree.navigation.branch_selector.selected_index==#skills.branches+1 then interface.refresh_tree(player,state) end
+end
+
+local function restore(state, amount)
+  state.mana=math.min(state.stats.max_mana,state.mana+(amount or 0))
+end
+
+hoverboard.on_boost=function(player) progress(player,"boost") end
+
+pack.display_changed=function(player)
+  local frame=player.gui.screen[interface.tree_name]
+  if frame then
+    interface.fit(player,frame)
+    interface.refresh_tree(player,player_state(player))
+  end
+end
+
 local function refresh(player, state)
   interface.refresh_hud(player, state, game.tick)
   interface.refresh_tree(player, state)
@@ -68,6 +91,12 @@ local function cast(player, name)
 
   player.play_sound{path = "arcane-cast-" .. name}
   state.mana = state.mana - cost
+  if name=="mend" then restore(state,state.stats.mend_refund) end
+  if name=="resonance" then
+    local scan=storage.resonance_scans[player.index]
+    if scan.total>0 then restore(state,state.stats.scan_refund) end
+    progress(player,"scan")
+  elseif name=="repair" or name=="survey" or name=="gather" then progress(player,name) end
   if spell.cooldown then
     state.cooldown_durations = state.cooldown_durations or {}
     state.cooldown_durations[name] = spell.cooldown(state.stats)
@@ -83,6 +112,11 @@ local function initialize()
   for _, player in pairs(game.players) do
     local state = player_state(player)
     state.stats = skills.stats(state.learned, state.level)
+    local refund=skills.refund_retired(state)
+    if refund>0 then
+      state.stats=skills.stats(state.learned,state.level)
+      player.print({"atlas.refund",refund})
+    end
     skills.add_xp(state, 0)
     state.mana = math.min(state.mana, state.stats.max_mana)
     bonuses.sync_character(player, state)
@@ -120,6 +154,7 @@ end)
 script.on_event(defines.events.on_player_left_game, pack.refresh_peers)
 
 script.on_event(defines.events.on_player_removed, function(event)
+  drone.remove(event.player_index)
   relocation.remove_player(event.player_index)
   minimap.remove_player(event.player_index)
   if storage.pack_settings then storage.pack_settings[event.player_index] = nil end
@@ -193,6 +228,8 @@ script.on_event(defines.events.on_entity_died, function(event)
     local player = cause.player
     if player and player.force ~= game.forces.enemy then
       local state = player_state(player)
+      restore(state,state.stats.kill_mana)
+      progress(player,"hunt")
       skills.add_xp(state, amount)
       refresh(player, state)
     end
@@ -219,6 +256,9 @@ script.on_event(defines.events.on_research_finished, function(event)
 
   awarded[research.name] = true
   for _, player in pairs(force.players) do
+    local state=player_state(player)
+    if state.stats.research_charge then restore(state,state.stats.max_mana) end
+    progress(player,"research")
     grant_xp(player, 40 + (player_state(player).stats.research_xp or 0))
   end
 end)
@@ -228,17 +268,27 @@ local function award_discovery(player, kind, name, amount)
   discoveries[kind] = discoveries[kind] or {}
   if not discoveries[kind][name] then
     discoveries[kind][name] = true
+
     grant_xp(player, amount)
   end
 end
 
 script.on_event(defines.events.on_player_crafted_item, function(event)
   local player = game.get_player(event.player_index)
+  local state=player_state(player)
+  restore(state,state.stats.craft_mana)
+  progress(player,"craft",event.item_stack.count)
   award_discovery(player, "recipes", event.recipe.name, 4)
 end)
 
 function nearby.on_built(player, entity)
   if entity.valid and entity.type ~= "entity-ghost" and entity.type ~= "tile-ghost" and entity.force == player.force then
+    local state=player_state(player)
+    state.atlas_buildings=state.atlas_buildings or {}
+    if not state.atlas_buildings[entity.name] then
+      state.atlas_buildings[entity.name]=true
+      progress(player,"build")
+    end
     award_discovery(player, "buildings", entity.name, 8)
   end
 end
@@ -271,10 +321,12 @@ script.on_event(defines.events.on_player_mined_item, function(event)
   local player = game.get_player(event.player_index)
   local state = player_state(player)
   award_discovery(player, "resources", stack.name, 12)
+  progress(player,"ore",stack.count)
   state.mined = state.mined + stack.count
   local batches = math.floor(state.mined / 20)
   if batches > 0 then
     state.mined = state.mined % 20
+    restore(state,(state.stats.ore_mana or 0)*batches)
     grant_xp(player, 5 * batches)
   end
 end)
@@ -315,6 +367,18 @@ script.on_event(defines.events.on_gui_click, function(event)
     minimap.click(player,minimap_action)
     return
   end
+  if element.tags.atlas_sector then
+    local tree=player.gui.screen[interface.tree_name]
+    tree.navigation.branch_selector.selected_index=element.tags.atlas_sector
+    interface.refresh_tree(player,player_state(player))
+    return
+  end
+  if element.tags.atlas_journal then
+    local tree=player.gui.screen[interface.tree_name]
+    tree.navigation.branch_selector.selected_index=#skills.branches+1
+    interface.refresh_tree(player,player_state(player))
+    return
+  end
   pack.focus_grip(player, element)
   if element.tags.pack_action or element.tags.pack_slot then
     pack.click(player,element)
@@ -352,7 +416,7 @@ script.on_event(defines.events.on_gui_click, function(event)
   if not frame then
     return
   end
-  if parent == frame and element.name == "close" then
+  if element.tags.atlas_close then
     interface.close_tree(player)
 
   elseif element.tags.arcane_skill then
@@ -360,6 +424,7 @@ script.on_event(defines.events.on_gui_click, function(event)
     if skills.learn(state, element.tags.arcane_skill) then
       bonuses.sync_character(player, state)
       local node = skills.nodes[element.tags.arcane_skill]
+      if node.atlas and (node.choices or node.ends) then player.play_sound{path="ae-atlas-oath"} end
       if node.team or (node.effect and node.effect.team) then
         bonuses.sync_team(player.force)
       end
@@ -371,7 +436,7 @@ end)
 script.on_event(defines.events.on_gui_selection_state_changed, function(event)
   local player = game.get_player(event.player_index)
   local frame = player.gui.screen[interface.tree_name]
-  if frame and event.element == frame.branch_selector then
+  if frame and event.element == frame.navigation.branch_selector then
     interface.show_branch(frame, player_state(player))
   end
 end)
@@ -384,3 +449,23 @@ script.on_event("arcane-pack-quick",function(e) pack.quick(game.get_player(e.pla
 
 
 
+script.on_nth_tick(4, require("resonance").advance)
+script.on_event("arcane-drone-link", function(event) drone.toggle(game.get_player(event.player_index)) end)
+script.on_event("arcane-drone-steer", function(event) drone.aim(game.get_player(event.player_index),event.cursor_position,false) end)
+script.on_event("arcane-drone-attack", function(event)
+  if not event.in_gui then drone.aim(game.get_player(event.player_index),event.cursor_position,true) end
+end)
+script.on_nth_tick(2, drone.tick)
+script.on_event(defines.events.on_lua_shortcut,function(event)
+  local player=game.get_player(event.player_index)
+  if event.prototype_name=="arcane-drone-link" then
+    drone.toggle(player)
+  elseif event.prototype_name=="arcane-minimap-toggle" then
+    minimap.toggle(player)
+  end
+end)
+for direction,vector in pairs({up={0,-1},right={1,0},down={0,1},left={-1,0}}) do
+  script.on_event("arcane-drone-move-"..direction,function(event)
+    drone.nudge(game.get_player(event.player_index),vector)
+  end)
+end

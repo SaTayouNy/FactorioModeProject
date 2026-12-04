@@ -296,6 +296,7 @@ script.on_event({defines.events.on_player_display_resolution_changed, defines.ev
   function(event)
     local player = game.get_player(event.player_index)
     if player.gui.screen[window] then layout(player) end
+    if panel.display_changed then panel.display_changed(player) end
   end)
 
 return panel

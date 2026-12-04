@@ -59,15 +59,29 @@ function bonuses.sync_character(player, state)
   state.applied = applied
 end
 
+-- Factorio may reset a force modifier before on_configuration_changed.
+-- Only remove the part of our previous positive contribution still present.
+local function team_value(current, previous, desired)
+  local remaining = math.min(previous, math.max(0, current))
+  return current - remaining + desired
+end
+
 local function apply_team(force, desired)
   local old = storage.team_bonuses[force.index] or {}
-  apply_delta(force, force_properties, old, desired)
+  for key, property in pairs(force_properties) do
+    local previous, target = old[key] or 0, desired[key] or 0
+    if previous ~= 0 or target ~= 0 then
+      local current = force[property]
+      local value = team_value(current, previous, target)
+      if value ~= current then force[property] = value end
+    end
+  end
   local delta = (desired.component_productivity or 0) - (old.component_productivity or 0)
   if delta ~= 0 then
     for _, name in ipairs(components) do
       local recipe = force.recipes[name]
       if recipe then
-        local productivity = recipe.productivity_bonus + delta
+        local productivity = team_value(recipe.productivity_bonus, old.component_productivity or 0, desired.component_productivity or 0)
         local epsilon = math.max(1, math.abs(productivity)) * 0.0000001
         -- Recipe modifiers are quantized by Factorio. Offset float error before writing.
         if math.abs(productivity) < epsilon then
