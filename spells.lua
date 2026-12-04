@@ -216,7 +216,9 @@ spells.gather = {
   end,
 }
 
-spells.order = {"lightning", "mend", "dash", "frost", "repair", "survey", "gather"}
+spells.resonance = require("resonance").spell
+
+spells.order = {"lightning", "mend", "dash", "frost", "repair", "survey", "gather", "resonance"}
 
 function spells.cost(name, stats)
   local surcharge = name == "dash" and stats.dash_surcharge or 0

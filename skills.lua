@@ -185,6 +185,8 @@ for _,branch in ipairs(skills.spell_branches) do
   skills.branches[#skills.branches+1]={id="spell-"..branch.id,rows=rows}
 end
 
+require("atlas").extend(skills)
+
 local function add_effects(totals, effects)
   for key, amount in pairs(effects or {}) do
     totals[key] = (totals[key] or 0) + amount
@@ -237,12 +239,17 @@ function skills.stats(learned, level)
     end
   end
   for id in pairs(learned) do
+    if nodes[id] and nodes[id].atlas then
+      add_effects(stats,nodes[id].values)
+      add_effects(stats.team,nodes[id].team)
+    end
     local effect = nodes[id] and nodes[id].effect
     if effect then
       local totals = effect.team and stats.team or stats
       totals[effect.key] = (totals[effect.key] or 0) + effect.amount
     end
   end
+  stats.regen = math.max(1,stats.regen)
   local haste = 1 + (stats.haste or 0)
   stats.dash_cooldown = math.ceil(stats.dash_cooldown / (haste + stats.dash_haste))
   stats.frost_cooldown = math.ceil(240 / haste)
@@ -254,10 +261,14 @@ end
 
 function skills.can_learn(state, id)
   local node = nodes[id]
-  if node and node.choices then
+  if not node or not node.atlas then return false end
+  if node.choices then
     for _, other in ipairs(node.choices) do
       if state.learned[other] then return false end
     end
+  end
+  if node and node.both and not (state.learned[node.both[1]] and state.learned[node.both[2]]) then return false end
+  if node and node.previous then
     local unlocked = false
     for _, prior in ipairs(node.previous) do
       unlocked = unlocked or state.learned[prior]
@@ -277,6 +288,19 @@ function skills.learn(state, id)
   state.stats = skills.stats(state.learned, state.level)
   state.mana = math.min(state.mana, state.stats.max_mana)
   return true
+end
+
+function skills.refund_retired(state)
+  local refund=0
+  for id in pairs(state.learned) do
+    local node=nodes[id]
+    if node and not node.atlas then
+      refund=refund+node.cost
+      state.learned[id]=nil
+    end
+  end
+  state.points=state.points+refund
+  return refund
 end
 
 function skills.threshold(level)
