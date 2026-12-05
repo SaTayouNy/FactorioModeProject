@@ -451,11 +451,11 @@ script.on_event("arcane-pack-quick",function(e) pack.quick(game.get_player(e.pla
 
 script.on_nth_tick(4, require("resonance").advance)
 script.on_event("arcane-drone-link", function(event) drone.toggle(game.get_player(event.player_index)) end)
-script.on_event("arcane-drone-steer", function(event) drone.aim(game.get_player(event.player_index),event.cursor_position,false) end)
+script.on_event("arcane-drone-steer", function(event) drone.video_input(game.get_player(event.player_index),event,false) end)
 script.on_event("arcane-drone-attack", function(event)
-  if not event.in_gui then drone.aim(game.get_player(event.player_index),event.cursor_position,true) end
+  drone.video_input(game.get_player(event.player_index),event,true)
 end)
-script.on_nth_tick(2, drone.tick)
+script.on_nth_tick(1, drone.tick)
 script.on_event(defines.events.on_lua_shortcut,function(event)
   local player=game.get_player(event.player_index)
   if event.prototype_name=="arcane-drone-link" then

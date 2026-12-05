@@ -20,12 +20,28 @@ data:extend({
   {type="simple-entity-with-owner",name="arcane-ram-drone",icon=mod.."graphics/drone/drone.png",
     flags={"placeable-off-grid","player-creation","not-on-map"},max_health=65,
     collision_box={{-0.18,-0.18},{0.18,0.18}},selection_box={{-0.5,-0.5},{0.5,0.5}},
-    collision_mask={layers={}},render_layer="air-object",picture={filename=mod.."graphics/drone/drone.png",size=64,scale=0.76}},
+    collision_mask={layers={}},render_layer="air-object",
+    picture={filename="__core__/graphics/empty.png",size=1},
+    working_sound={sound={filename=mod.."sound/drone/rotor.wav",volume=0.34},
+      max_sounds_per_prototype=4,use_doppler_shift=true}},
+  {type="animation",name="ae-drone-shockwave",filename=mod.."graphics/drone/shockwave.png",
+    size=192,frame_count=12,line_length=4,blend_mode="additive"},
   {type="sprite",name="ae-drone-reticle",filename=mod.."graphics/drone/reticle.png",size=64},
-  {type="sound",name="ae-drone-launch",filename=mod.."sound/resonance-cast.wav",volume=0.55},
-  {type="sound",name="ae-drone-bump",filename=mod.."sound/resonance-echo.wav",volume=0.5},
-  {type="sound",name="ae-drone-impact",filename="__base__/sound/fight/laser-1.ogg",volume=0.6},
+  {type="sound",name="ae-drone-launch",filename=mod.."sound/drone/launch.wav",volume=0.7},
+  {type="sound",name="ae-drone-boost",filename=mod.."sound/drone/boost.wav",volume=0.75},
+  {type="sound",name="ae-drone-impact",filename=mod.."sound/drone/impact.wav",volume=0.9},
 })
 for direction,key in pairs({up="W",right="D",down="S",left="A"}) do
   data:extend({{type="custom-input",name="arcane-drone-move-"..direction,key_sequence=key,consuming="none"}})
 end
+local flash=table.deepcopy(data.raw.explosion["medium-explosion"])
+flash.name="ae-drone-explosion"
+flash.sound=nil
+data:extend({flash})
+for dir=0,31 do
+  data:extend({{type="animation",name="ae-flight-"..dir,filename=mod.."graphics/drone/rotors.png",
+    size=96,y=dir*96,frame_count=8,line_length=8,scale=0.67}})
+end
+data:extend({{type="simple-entity-with-owner",name="ae-flight-camera",hidden=true,
+  flags={"placeable-off-grid","not-on-map","not-blueprintable","not-deconstructable"},
+  collision_mask={layers={}},selectable_in_game=false,picture={filename="__core__/graphics/empty.png",size=1}}})

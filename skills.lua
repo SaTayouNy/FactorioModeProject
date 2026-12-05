@@ -219,7 +219,7 @@ function skills.stats(learned, level)
     lightning_targets=0, lightning_power=1, lightning_cooldown=90, lightning_cost=1,
     mend_radius=0, mend_cooldown=300,
     dash_cost=1, dash_haste=0,
-    frost_targets=0, frost_radius=0, frost_power=1,
+    frost_cooldown=240, frost_targets=0, frost_radius=0, frost_power=1,
     repair_radius=8, repair_targets=6, repair_amount=125, repair_cooldown=600,
     survey_radius=64, survey_cooldown=1800, survey_cost=1,
     gather_radius=7, gather_targets=16, gather_cooldown=360,
@@ -252,7 +252,7 @@ function skills.stats(learned, level)
   stats.regen = math.max(1,stats.regen)
   local haste = 1 + (stats.haste or 0)
   stats.dash_cooldown = math.ceil(stats.dash_cooldown / (haste + stats.dash_haste))
-  stats.frost_cooldown = math.ceil(240 / haste)
+  stats.frost_cooldown = math.ceil(stats.frost_cooldown / haste)
   for _,name in ipairs({"lightning","mend","repair","survey","gather"}) do
     stats[name.."_cooldown"]=math.ceil(stats[name.."_cooldown"]/haste)
   end

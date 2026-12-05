@@ -1,4 +1,36 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.16.1
+Date: 2026-12-05
+  Balancing:
+    - Doubled advanced path bonuses and strengthened all twenty oaths. Storm and Glacier junctions now supply extra spell power and mana regeneration.
+---------------------------------------------------------------------------------------------------
+Version: 0.16.0
+Date: 2026-12-05
+  Balancing:
+    - Redesigned three tiers and the junction in each constellation. Existing purchases retain their node IDs and gain the new effects.
+    - Increased specialized lightning, frost, healing and utility spell progression.
+---------------------------------------------------------------------------------------------------
+Version: 0.15.5
+Date: 2026-12-04
+  Bugfixes:
+    - Stabilized the tablet feed independently of remote-view movement, with a soft tracking zone and capped camera velocity.
+---------------------------------------------------------------------------------------------------
+Version: 0.15.4
+Date: 2026-12-04
+  Changes:
+    - Smoothed camera tracking and added a directional drone model with animated blades and hover motion.
+---------------------------------------------------------------------------------------------------
+Version: 0.15.3
+Date: 2026-12-04
+  Changes:
+    - Smoothed drone acceleration, braking and steering. Added shaded rotor housings, cockpit and shadow.
+---------------------------------------------------------------------------------------------------
+Version: 0.15.2
+Date: 2026-12-04
+  Features:
+    - Added animated drone rotors, flight audio, a boost sound, and an animated blast wave.
+    - Ramming collisions detonate the drone. The direct impact and splash can damage allies, including players on the same force.
+---------------------------------------------------------------------------------------------------
 Version: 0.15.1
 Date: 2026-12-02
   Bugfixes:
